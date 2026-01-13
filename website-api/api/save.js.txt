@@ -1,0 +1,50 @@
+// 文件：api/save.js
+import { createClient } from '@supabase/supabase-js'
+
+export default async function handler(req, res) {
+  // 设置CORS头，允许所有域名访问（生产环境应限制）
+  res.setHeader('Access-Control-Allow-Origin', '*')
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+
+  // 处理预检请求
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end()
+  }
+
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: '仅支持POST请求' })
+  }
+
+  try {
+    const { userId, pageUrl, changeData } = req.body
+
+    // 初始化Supabase客户端
+    const supabaseUrl = process.env.SUPABASE_URL
+    const supabaseKey = process.env.SUPABASE_KEY
+    const supabase = createClient(supabaseUrl, supabaseKey)
+
+    // 插入数据到数据库
+    const { data, error } = await supabase
+      .from('user_changes')
+      .insert([
+        { 
+          user_id: userId, 
+          page_url: pageUrl, 
+          change_data: changeData 
+        }
+      ])
+      .select()
+
+    if (error) throw error
+
+    res.status(200).json({ 
+      success: true, 
+      message: '更改已保存到云端',
+      data: data[0]
+    })
+  } catch (error) {
+    console.error('保存错误:', error)
+    res.status(500).json({ error: error.message })
+  }
+}

@@ -1,0 +1,46 @@
+// 文件：api/load.js
+import { createClient } from '@supabase/supabase-js'
+
+export default async function handler(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*')
+  
+  if (req.method !== 'GET') {
+    return res.status(405).json({ error: '仅支持GET请求' })
+  }
+
+  try {
+    const { userId, pageUrl } = req.query
+
+    // 初始化Supabase客户端
+    const supabaseUrl = process.env.SUPABASE_URL
+    const supabaseKey = process.env.SUPABASE_KEY
+    const supabase = createClient(supabaseUrl, supabaseKey)
+
+    // 查询最新一条记录
+    const { data, error } = await supabase
+      .from('user_changes')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('page_url', pageUrl)
+      .order('saved_at', { ascending: false })
+      .limit(1)
+
+    if (error) throw error
+
+    if (data && data.length > 0) {
+      res.status(200).json({ 
+        success: true, 
+        change_data: data[0].change_data 
+      })
+    } else {
+      res.status(200).json({ 
+        success: true, 
+        change_data: null,
+        message: '未找到保存的更改'
+      })
+    }
+  } catch (error) {
+    console.error('加载错误:', error)
+    res.status(500).json({ error: error.message })
+  }
+}
